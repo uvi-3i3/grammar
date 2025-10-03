@@ -8,9 +8,11 @@ import Guide from './components/Guide';
 import Achievements from './components/Achievements';
 import Profile from './components/Profile';
 import { topics } from './data/lessons';
+import PlacementTest from './components/PlacementTest';
+import { applyLevelToLesson, LEVELS } from './utils/leveling';
 
 function App() {
-  const [currentView, setCurrentView] = useState('dashboard'); // dashboard, topic, lesson, guide, achievements, profile
+  const [currentView, setCurrentView] = useState('dashboard'); // dashboard, topic, lesson, guide, achievements, profile, placement
   const [selectedTopic, setSelectedTopic] = useState(null);
   const [selectedLesson, setSelectedLesson] = useState(null);
   const [userProgress, setUserProgress] = useState(() => {
@@ -22,6 +24,8 @@ function App() {
       lastActiveDate: null,
       hearts: 5,
       heartsDate: null,
+      level: LEVELS.easy,
+      placementDone: false,
     };
   });
 
@@ -62,8 +66,23 @@ function App() {
         next.hearts = 5;
       }
 
+      // Backfill new fields if missing
+      if (!next.level) next.level = LEVELS.easy;
+      if (typeof next.placementDone === 'undefined') next.placementDone = false;
+
       return next;
     });
+  }, []);
+
+  // Gate: if placement not completed, start at placement view
+  useEffect(() => {
+    const saved = localStorage.getItem('grammarQuestProgress');
+    const parsed = saved ? JSON.parse(saved) : null;
+    const placementDone = parsed ? parsed.placementDone : userProgress.placementDone;
+    if (!placementDone) {
+      setCurrentView('placement');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleTopicClick = (topicId) => {
@@ -77,7 +96,8 @@ function App() {
       window.alert('You are out of hearts for today. Come back tomorrow or review the Guide!');
       return;
     }
-    setSelectedLesson(lesson);
+    const level = userProgress.level || LEVELS.easy;
+    setSelectedLesson(applyLevelToLesson(lesson, level, selectedTopic?.id));
     setCurrentView('lesson');
   };
 
@@ -104,6 +124,16 @@ function App() {
       setCurrentView('topic');
       setSelectedLesson(null);
     }, 2000);
+  };
+
+  const handlePlacementComplete = (level, analysis) => {
+    setUserProgress(prev => ({
+      ...prev,
+      level: level || LEVELS.easy,
+      placementDone: true,
+      placementAnalysis: analysis || null,
+    }));
+    setCurrentView('dashboard');
   };
 
   const handleBackToDashboard = () => {
@@ -137,6 +167,10 @@ function App() {
       />
       
       <main className="container mx-auto px-4 py-8 max-w-6xl">
+        {currentView === 'placement' && (
+          <PlacementTest onComplete={handlePlacementComplete} />
+        )}
+
         {currentView === 'dashboard' && (
           <Dashboard 
             topics={topics}
@@ -172,11 +206,14 @@ function App() {
         )}
 
         {currentView === 'profile' && (
-          <Profile userProgress={userProgress} />
+          <Profile 
+            userProgress={userProgress} 
+            onRetakePlacement={() => setCurrentView('placement')} 
+          />
         )}
       </main>
 
-      {currentView !== 'lesson' && (
+      {currentView !== 'lesson' && currentView !== 'placement' && (
         <BottomNav currentView={currentView} onNavigate={handleNavigate} />
       )}
     </div>

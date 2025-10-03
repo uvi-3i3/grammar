@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { BookOpen, CheckCircle2 } from 'lucide-react';
 import { lessonsData } from '../data/lessons';
+import { levelLabel } from '../utils/leveling';
 
 function Dashboard({ topics, userProgress, onTopicClick }) {
   const getTopicProgress = (topicId) => {
@@ -14,6 +15,15 @@ function Dashboard({ topics, userProgress, onTopicClick }) {
       percentage: topicLessons.length > 0 ? (completed / topicLessons.length) * 100 : 0
     };
   };
+
+  const recommended = (userProgress?.placementAnalysis?.weakest || []);
+  const recommendedSet = new Set(recommended);
+  const sortedTopics = topics.slice().sort((a, b) => {
+    const aRec = recommendedSet.has(a.id) ? 0 : 1;
+    const bRec = recommendedSet.has(b.id) ? 0 : 1;
+    if (aRec !== bRec) return aRec - bRec;
+    return a.title.localeCompare(b.title);
+  });
 
   const container = {
     hidden: { opacity: 0 },
@@ -45,7 +55,40 @@ function Dashboard({ topics, userProgress, onTopicClick }) {
           Master the fundamentals of English grammar through interactive lessons. 
           Choose a topic below to begin your learning journey!
         </p>
+        {userProgress?.placementDone && (
+          <div className="flex items-center justify-center">
+            <span className="text-xs font-semibold bg-primary-100 text-primary-700 px-3 py-1 rounded-full">Level: {levelLabel(userProgress.level)}</span>
+          </div>
+        )}
       </motion.div>
+
+      {/* Recommended Focus */}
+      {recommended.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ delay: 0.1 }}
+          className="card"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h3 className="text-lg font-bold text-gray-800">Recommended focus</h3>
+              <p className="text-sm text-gray-600">Based on your placement test, we suggest starting with these topics.</p>
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {recommended.map((topicId) => {
+              const t = topics.find(tt => tt.id === topicId);
+              if (!t) return null;
+              return (
+                <button key={topicId} onClick={() => onTopicClick(topicId)} className="px-3 py-1 rounded-full text-sm bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100">
+                  {t.title}
+                </button>
+              );
+            })}
+          </div>
+        </motion.div>
+      )}
 
       {/* Progress Overview */}
       <motion.div
@@ -77,7 +120,7 @@ function Dashboard({ topics, userProgress, onTopicClick }) {
         animate="show"
         className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
       >
-        {topics.map((topic) => {
+        {sortedTopics.map((topic) => {
           const progress = getTopicProgress(topic.id);
           
           return (
@@ -108,6 +151,9 @@ function Dashboard({ topics, userProgress, onTopicClick }) {
                 <p className="text-sm text-gray-600 mb-4">
                   {topic.description}
                 </p>
+                {recommendedSet.has(topic.id) && (
+                  <span className="inline-block mb-3 text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded-full border border-blue-200">Recommended</span>
+                )}
 
                 {/* Progress Bar */}
                 <div className="space-y-2">

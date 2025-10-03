@@ -1,9 +1,17 @@
 import { motion } from 'framer-motion';
 import { Play, CheckCircle2, Lock } from 'lucide-react';
 import { lessonsData } from '../data/lessons';
+import { getLeveledQuestions, LEVELS, levelLabel } from '../utils/leveling';
 
 function TopicView({ topic, userProgress, onLessonClick }) {
   const lessons = lessonsData[topic.id] || [];
+  const currentLevel = userProgress.level || LEVELS.easy;
+  const recommendedSet = new Set(userProgress?.placementAnalysis?.weakest || []);
+  const sortedLessons = lessons.slice().sort((a, b) => {
+    const ao = typeof a.order === 'number' ? a.order : a.id;
+    const bo = typeof b.order === 'number' ? b.order : b.id;
+    return ao - bo;
+  });
 
   const isLessonCompleted = (lessonId) => {
     const fullLessonId = `${topic.id}-${lessonId}`;
@@ -14,7 +22,7 @@ function TopicView({ topic, userProgress, onLessonClick }) {
     // First lesson is always unlocked
     if (index === 0) return true;
     // Others unlock when previous is completed
-    return isLessonCompleted(lessons[index - 1].id);
+    return isLessonCompleted(sortedLessons[index - 1].id);
   };
 
   const container = {
@@ -51,6 +59,16 @@ function TopicView({ topic, userProgress, onLessonClick }) {
             <p className="text-gray-600">
               {topic.description}
             </p>
+            <div className="mt-2">
+              <span className="inline-block text-xs font-semibold bg-primary-100 text-primary-700 px-2 py-1 rounded-full">
+                Current level: {levelLabel(currentLevel)}
+              </span>
+              {recommendedSet.has(topic.id) && (
+                <span className="inline-block text-xs font-semibold bg-blue-50 text-blue-700 px-2 py-1 rounded-full border border-blue-200 ml-2">
+                  Recommended
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -59,14 +77,14 @@ function TopicView({ topic, userProgress, onLessonClick }) {
           <div className="flex items-center justify-between text-sm mb-2">
             <span className="text-gray-600">Your Progress</span>
             <span className="font-semibold text-primary-600">
-              {userProgress.completedLessons.filter(id => id.startsWith(topic.id)).length} / {lessons.length} lessons
+              {userProgress.completedLessons.filter(id => id.startsWith(topic.id)).length} / {sortedLessons.length} lessons
             </span>
           </div>
           <div className="progress-bar">
             <div 
               className="progress-fill"
               style={{ 
-                width: `${(userProgress.completedLessons.filter(id => id.startsWith(topic.id)).length / lessons.length) * 100}%` 
+                width: `${(userProgress.completedLessons.filter(id => id.startsWith(topic.id)).length / Math.max(1, sortedLessons.length)) * 100}%` 
               }}
             />
           </div>
@@ -80,12 +98,16 @@ function TopicView({ topic, userProgress, onLessonClick }) {
         animate="show"
         className="space-y-4"
       >
-        <h3 className="text-2xl font-bold text-gray-800">Lessons</h3>
+        <div className="flex items-center justify-between">
+          <h3 className="text-2xl font-bold text-gray-800">Lessons</h3>
+          <span className="text-xs text-gray-500">Showing questions for {levelLabel(currentLevel)}</span>
+        </div>
         
         <div className="grid gap-4">
-          {lessons.map((lesson, index) => {
+          {sortedLessons.map((lesson, index) => {
             const unlocked = isLessonUnlocked(index);
             const completed = isLessonCompleted(lesson.id);
+            const qCount = getLeveledQuestions(lesson, currentLevel, topic.id).length;
 
             return (
               <motion.div
@@ -137,7 +159,7 @@ function TopicView({ topic, userProgress, onLessonClick }) {
                         {lesson.description}
                       </p>
                       <p className="text-xs text-gray-500 mt-2">
-                        {lesson.questions.length} questions • {lesson.questions.length * 10} XP
+                        {qCount} questions • {qCount * 10} XP
                       </p>
                     </div>
 
